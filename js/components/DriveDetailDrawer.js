@@ -15,7 +15,16 @@ window.YourTPO.DriveDetailDrawer = function DriveDetailDrawer({
   onShowToast
 }) {
   const html = htm.bind(React.createElement);
-  const { Icon, evaluateDriveEligibility, formatComp, formatDateTime } = window.YourTPO;
+  const { Icon, evaluateDriveEligibility, formatComp, formatDateTime, sanitizeUrl } = window.YourTPO;
+
+  React.useEffect(() => {
+    if (!drive) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drive, onClose]);
 
   const [queryCat, setQueryCat] = React.useState('Wrong Date / Venue');
   const [queryMsg, setQueryMsg] = React.useState('');
@@ -82,7 +91,7 @@ window.YourTPO.DriveDetailDrawer = function DriveDetailDrawer({
               <div style=${{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <span>Season ${drive.season}</span>
                 <span>•</span>
-                <a href=${drive.company.website} target="_blank" rel="noopener noreferrer" style=${{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <a href=${sanitizeUrl(drive.company.website)} target="_blank" rel="noopener noreferrer" style=${{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   Company Website <${Icon} name="external" size=${12} />
                 </a>
                 <span>•</span>
@@ -134,7 +143,7 @@ window.YourTPO.DriveDetailDrawer = function DriveDetailDrawer({
             </div>
 
             <a
-              href=${drive.applyUrl}
+              href=${sanitizeUrl(drive.applyUrl)}
               target="_blank"
               rel="noopener noreferrer"
               class="btn ${eligibility.isEligible ? 'btn-primary' : 'btn-secondary'}"
@@ -175,7 +184,7 @@ window.YourTPO.DriveDetailDrawer = function DriveDetailDrawer({
                 ${drive.attachments.map((att, idx) => html`
                   <button
                     key=${idx}
-                    class="btn btn-sm btn-outline"
+                    class="btn btn-sm btn-outline attachment-btn"
                     onClick=${() => onShowToast(`Opening ${att.name} (${att.size})`)}
                   >
                     <${Icon} name="file" size=${14} /> ${att.name} <span class="mono" style=${{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>(${att.size})</span>
@@ -337,8 +346,8 @@ window.YourTPO.DriveDetailDrawer = function DriveDetailDrawer({
                         <span class="badge badge-neutral">Student-contributed</span>
                       </div>
                       <div style=${{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        ${exp.linkedinUrl && html`
-                          <a href=${exp.linkedinUrl} target="_blank" rel="noopener noreferrer" style=${{ fontSize: '0.78rem', fontWeight: 600 }}>LinkedIn</a>
+                        ${exp.linkedinUrl && sanitizeUrl(exp.linkedinUrl) !== '#' && html`
+                          <a href=${sanitizeUrl(exp.linkedinUrl)} target="_blank" rel="noopener noreferrer" style=${{ fontSize: '0.78rem', fontWeight: 600 }}>LinkedIn</a>
                         `}
                         <button
                           class="btn btn-sm btn-ghost"

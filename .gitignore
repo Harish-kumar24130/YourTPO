@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.vite/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs & Test Outputs
+*.log
+playwright-report/
+test-results/

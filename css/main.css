@@ -54,6 +54,31 @@ a:hover {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 120;
+  background: var(--brand-pine);
+  color: var(--text-inverse);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ==========================================================================
    Buttons (Explicit hierarchy, never generic defaults)
    ========================================================================== */
@@ -379,6 +404,7 @@ a:hover {
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
+  white-space: nowrap;
   transition: all var(--duration-fast) var(--ease-out);
 }
 
@@ -408,6 +434,7 @@ a:hover {
   border-radius: var(--radius-sm);
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .role-switcher select {
@@ -429,6 +456,7 @@ a:hover {
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   font-size: 0.8125rem;
+  white-space: nowrap;
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-out);
 }
@@ -681,6 +709,8 @@ a:hover {
   gap: 16px;
   align-items: start;
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: 200px;
   transition:
     border-color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
@@ -800,6 +830,7 @@ a:hover {
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow-drawer);
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   animation: slideInRight var(--duration-base) var(--ease-out);
@@ -836,6 +867,18 @@ a:hover {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.attachment-btn {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 11px;
+  text-align: left;
+  word-break: break-word;
 }
 
 .section-heading {
@@ -1039,7 +1082,7 @@ a:hover {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .ledger-layout {
     grid-template-columns: 1fr;
   }
@@ -1117,5 +1160,54 @@ a:hover {
 
   .calendar-grid {
     display: none;
+  }
+
+  .toast {
+    bottom: 76px;
+    right: 16px;
+    left: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar-inner {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .brand-college {
+    display: none;
+  }
+
+  .role-switcher > span {
+    display: none;
+  }
+
+  .role-switcher {
+    padding: 4px 6px;
+  }
+
+  .profile-pill {
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+
+  .kpi-box {
+    flex: 1 1 90px;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .kpi-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.03em;
+  }
+
+  .drawer-header, .drawer-body {
+    padding: 16px;
+  }
+
+  .section-card {
+    padding: 14px;
   }
 }

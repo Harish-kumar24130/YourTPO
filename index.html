@@ -3,7 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+  />
   <title>YourTPO — NIT Hamirpur Campus Placement & Internship Ledger</title>
+  <meta
+    name="description"
+    content="YourTPO gives engineering students one verified place to explore campus placement and internship drives, check branch and CGPA eligibility, review selection rounds, and read senior experiences."
+  />
+  <meta name="theme-color" content="#134E4A" />
+  <meta property="og:title" content="YourTPO — Campus Placement & Internship Ledger" />
+  <meta
+    property="og:description"
+    content="Verified campus drives, instant eligibility checker, selection rounds, and past placement records — launching with NIT Hamirpur."
+  />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -16,18 +34,25 @@
 <body>
   <div id="root"></div>
 
-  <!-- React 18 & htm (Zero-build runtime) -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+  <!-- React 18 & htm (Zero-build runtime, deferred for non-blocking first paint) -->
+  <script defer crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script defer crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script defer src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
 
-  <!-- YourTPO Modules -->
-  <script src="js/data.js"></script>
-  <script src="js/components/Icons.js"></script>
-  <script src="js/components/DriveDetailDrawer.js"></script>
-  <script src="js/components/CalendarView.js"></script>
-  <script src="js/components/AdminPanel.js"></script>
-  <script src="js/components/MultiCollegeView.js"></script>
-  <script src="js/app.js"></script>
+  <!-- YourTPO Data & Services -->
+  <script defer src="js/data/seed.js"></script>
+  <script defer src="js/services/formatters.js"></script>
+  <script defer src="js/services/eligibility.js"></script>
+  <script defer src="js/services/icsExport.js"></script>
+  <script defer src="js/services/csvParser.js"></script>
+  <script defer src="js/services/storage.js"></script>
+
+  <!-- YourTPO UI Components -->
+  <script defer src="js/components/Icons.js"></script>
+  <script defer src="js/components/DriveDetailDrawer.js"></script>
+  <script defer src="js/components/CalendarView.js"></script>
+  <script defer src="js/components/AdminPanel.js"></script>
+  <script defer src="js/components/MultiCollegeView.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>

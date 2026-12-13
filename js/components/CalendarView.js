@@ -1,5 +1,6 @@
 /* ==========================================================================
    Calendar & Deadlines View (FR-11, FR-12, FR-13)
+   Dynamic month navigation + chronological agenda + .ics export
    ========================================================================== */
 
 window.YourTPO = window.YourTPO || {};
@@ -13,6 +14,17 @@ window.YourTPO.CalendarView = function CalendarView({
   const html = htm.bind(React.createElement);
   const { Icon, formatDateTime, generateICS } = window.YourTPO;
   const [onlyBookmarked, setOnlyBookmarked] = React.useState(false);
+
+  // Default to December 2026 (placement season) with prev/next month controls
+  const [viewDate, setViewDate] = React.useState(() => new Date(2026, 11, 1));
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const monthLabel = viewDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  const prevMonth = () => setViewDate(new Date(year, month - 1, 1));
+  const nextMonth = () => setViewDate(new Date(year, month + 1, 1));
+  const jumpToday = () => setViewDate(new Date(2026, 11, 1));
 
   const events = React.useMemo(() => {
     const list = [];
@@ -60,16 +72,18 @@ window.YourTPO.CalendarView = function CalendarView({
     onShowToast(`Exported ${events.length} events to YourTPO_NITH_Schedule.ics`);
   };
 
-  // December 2026 calendar grid (Dec 1, 2026 is Tuesday -> index 2)
-  const decDays = [];
-  for (let i = 0; i < 2; i++) decDays.push({ day: null });
-  for (let d = 1; d <= 31; d++) {
-    const dayStr = `2026-12-${String(d).padStart(2, '0')}`;
+  // Dynamic calendar grid for any month/year
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const calCells = [];
+  for (let i = 0; i < firstDayOfWeek; i++) calCells.push({ day: null });
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dayStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const dayEvents = events.filter((ev) => ev.date && ev.date.startsWith(dayStr));
-    decDays.push({ day: d, dayEvents });
+    calCells.push({ day: d, dayStr, dayEvents });
   }
 
-  const badgeClassForKind = (kind) => {
+  const badgeStyleForKind = (kind) => {
     if (kind === 'Deadline') return { bg: 'var(--accent-terracotta-tint)', color: 'var(--accent-terracotta)', border: 'var(--accent-terracotta-border)' };
     if (kind === 'OA') return { bg: 'var(--brand-pine-tint)', color: 'var(--brand-pine)', border: 'var(--brand-pine-border)' };
     return { bg: 'var(--status-warning-bg)', color: 'var(--status-warning-text)', border: 'var(--status-warning-border)' };
@@ -79,13 +93,18 @@ window.YourTPO.CalendarView = function CalendarView({
     <div>
       <div class="editorial-banner">
         <div>
-          <div class="editorial-kicker">Placement Calendar • December 2026</div>
+          <div class="editorial-kicker">Placement Calendar • ${monthLabel}</div>
           <h1 class="editorial-title">OAs, Interviews & Deadlines</h1>
           <p class="editorial-subtitle">
             Every verified assessment slot and application cutoff in one chronological schedule. Export directly to Google Calendar or Apple Calendar.
           </p>
         </div>
         <div style=${{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style=${{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
+            <button class="btn btn-sm btn-outline" onClick=${prevMonth} aria-label="Previous Month">Prev</button>
+            <button class="btn btn-sm btn-ghost" onClick=${jumpToday}>Dec 2026</button>
+            <button class="btn btn-sm btn-outline" onClick=${nextMonth} aria-label="Next Month">Next</button>
+          </div>
           <button
             class="btn ${onlyBookmarked ? 'btn-primary' : 'btn-outline'}"
             onClick=${() => setOnlyBookmarked(!onlyBookmarked)}
@@ -104,14 +123,14 @@ window.YourTPO.CalendarView = function CalendarView({
         ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => html`
           <div key=${day} class="cal-day-header">${day}</div>
         `)}
-        ${decDays.map((cell, idx) => html`
+        ${calCells.map((cell, idx) => html`
           <div key=${idx} class="cal-cell ${cell.day ? '' : 'muted'}">
             ${cell.day && html`
-              <div class="mono" style=${{ fontSize: '0.78rem', fontWeight: cell.day === 13 ? 700 : 500, color: cell.day === 13 ? 'var(--accent-terracotta)' : 'var(--text-secondary)' }}>
-                ${cell.day} ${cell.day === 13 ? '• Today' : ''}
+              <div class="mono" style=${{ fontSize: '0.78rem', fontWeight: cell.dayStr === '2026-12-13' ? 700 : 500, color: cell.dayStr === '2026-12-13' ? 'var(--accent-terracotta)' : 'var(--text-secondary)' }}>
+                ${cell.day} ${cell.dayStr === '2026-12-13' ? '• Today' : ''}
               </div>
               ${cell.dayEvents.map((ev) => {
-                const st = badgeClassForKind(ev.kind);
+                const st = badgeStyleForKind(ev.kind);
                 return html`
                   <div
                     key=${ev.id}

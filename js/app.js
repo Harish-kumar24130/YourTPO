@@ -14,24 +14,34 @@
     evaluateDriveEligibility,
     getDriveMaxCompLabel,
     formatDateShort,
+    storage,
     DriveDetailDrawer,
     CalendarView,
     AdminPanel,
     MultiCollegeView
   } = window.YourTPO;
 
+  const DEFAULT_AUDIT_LOG = [
+    { actor: 'Dr. R. K. Verma (TPO)', action: 'Updated Atlassian deadline to Dec 18 and added MNC branch', at: '2026-12-12 16:30' },
+    { actor: 'TPO Coordinator (ECE)', action: 'Added Embedded Software Engineer role to Texas Instruments', at: '2026-12-11 14:20' }
+  ];
+
   function App() {
     const [activeTab, setActiveTab] = React.useState('drives'); // 'drives' | 'calendar' | 'admin' | 'colleges'
     const [role, setRole] = React.useState('student'); // 'student' | 'tpo_admin' | 'super_admin'
-    const [student, setStudent] = React.useState(DEFAULT_STUDENT);
-    const [drives, setDrives] = React.useState(INITIAL_DRIVES);
-    const [queries, setQueries] = React.useState(INITIAL_QUERIES);
-    const [colleges, setColleges] = React.useState(INITIAL_COLLEGES);
-    const [bookmarks, setBookmarks] = React.useState(['drv-atlassian-2026', 'drv-ti-2026']);
-    const [auditLog, setAuditLog] = React.useState([
-      { actor: 'Dr. R. K. Verma (TPO)', action: 'Updated Atlassian deadline to Dec 18 and added MNC branch', at: '2026-12-12 16:30' },
-      { actor: 'TPO Coordinator (ECE)', action: 'Added Embedded Software Engineer role to Texas Instruments', at: '2026-12-11 14:20' }
-    ]);
+    const [student, setStudent] = React.useState(() => storage.load('student', DEFAULT_STUDENT));
+    const [drives, setDrives] = React.useState(() => storage.load('drives', INITIAL_DRIVES));
+    const [queries, setQueries] = React.useState(() => storage.load('queries', INITIAL_QUERIES));
+    const [colleges, setColleges] = React.useState(() => storage.load('colleges', INITIAL_COLLEGES));
+    const [bookmarks, setBookmarks] = React.useState(() => storage.load('bookmarks', ['drv-atlassian-2026', 'drv-ti-2026']));
+    const [auditLog, setAuditLog] = React.useState(() => storage.load('auditLog', DEFAULT_AUDIT_LOG));
+
+    React.useEffect(() => { storage.save('student', student); }, [student]);
+    React.useEffect(() => { storage.save('drives', drives); }, [drives]);
+    React.useEffect(() => { storage.save('queries', queries); }, [queries]);
+    React.useEffect(() => { storage.save('colleges', colleges); }, [colleges]);
+    React.useEffect(() => { storage.save('bookmarks', bookmarks); }, [bookmarks]);
+    React.useEffect(() => { storage.save('auditLog', auditLog); }, [auditLog]);
 
     // Filter state
     const [search, setSearch] = React.useState('');
@@ -46,6 +56,15 @@
     const [selectedDriveId, setSelectedDriveId] = React.useState(null);
     const [profileModalOpen, setProfileModalOpen] = React.useState(false);
     const [toast, setToast] = React.useState(null);
+
+    React.useEffect(() => {
+      if (!profileModalOpen) return;
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') setProfileModalOpen(false);
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [profileModalOpen]);
 
     const showToast = React.useCallback((msg) => {
       setToast(msg);
@@ -132,6 +151,61 @@
       showToast(`${newDrive.company.name} published live to NIT Hamirpur students.`);
     };
 
+    const handleUpdateDrive = (driveId, patch) => {
+      const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      setDrives((prev) =>
+        prev.map((d) => {
+          if (d.id !== driveId) return d;
+          const updatedRoles = (d.roles || []).map((r, idx) =>
+            idx === 0
+              ? {
+                  ...r,
+                  title: patch.roleTitle || r.title,
+                  eligibleBranches: patch.eligibleBranches,
+                  minCgpa: patch.minCgpa,
+                  ctcFixed: patch.ctcFixed,
+                  stipend: patch.stipend,
+                  location: patch.location
+                }
+              : r
+          );
+          return {
+            ...d,
+            company: {
+              ...d.company,
+              name: patch.companyName,
+              monogram: patch.companyName.slice(0, 2).toUpperCase(),
+              website: patch.website,
+              description: patch.description || d.company.description
+            },
+            type: patch.type,
+            deadline: patch.deadline,
+            updatedAt: new Date().toISOString(),
+            isUpdated: true,
+            changeLog: [{ at: stamp, by: 'TPO Admin', note: patch.changeNote }, ...(d.changeLog || [])],
+            roles: updatedRoles
+          };
+        })
+      );
+      setAuditLog((prev) => [
+        { actor: 'TPO Admin', action: `Edited drive ${patch.companyName}: ${patch.changeNote}`, at: stamp },
+        ...prev
+      ]);
+      showToast(`${patch.companyName} updated and marked with "Updated" stamp.`);
+    };
+
+    const handleResetDemoData = () => {
+      storage.clearAll();
+      setStudent(DEFAULT_STUDENT);
+      setDrives(INITIAL_DRIVES);
+      setQueries(INITIAL_QUERIES);
+      setColleges(INITIAL_COLLEGES);
+      setBookmarks(['drv-atlassian-2026', 'drv-ti-2026']);
+      setAuditLog(DEFAULT_AUDIT_LOG);
+      setProfileModalOpen(false);
+      showToast('Demo data restored to initial NIT Hamirpur seed.');
+    };
+
     const handleDuplicateDrive = (drive) => {
       const copy = {
         ...drive,
@@ -201,6 +275,7 @@
 
     return html`
       <div>
+        <a href="#main-content" class="skip-link">Skip to main content</a>
         <!-- Top Institutional Masthead -->
         <header class="topbar">
           <div class="topbar-inner">
@@ -239,6 +314,7 @@
               <div class="role-switcher" title="Switch persona to test Student, TPO Admin, and Super Admin workflows">
                 <span style=${{ color: 'var(--text-muted)' }}>Role:</span>
                 <select
+                  aria-label="Switch user role"
                   value=${role}
                   onChange=${(e) => {
                     const next = e.target.value;
@@ -263,7 +339,7 @@
         </header>
 
         <!-- Main Workspace -->
-        <main class="container">
+        <main id="main-content" class="container">
           ${activeTab === 'drives' && html`
             <div>
               <div class="editorial-banner">
@@ -356,8 +432,8 @@
                   </div>
 
                   <div class="field">
-                    <label class="field-label">Branch</label>
-                    <select class="select" value=${filterBranch} onChange=${(e) => setFilterBranch(e.target.value)}>
+                    <label class="field-label" for="filter-branch">Branch</label>
+                    <select id="filter-branch" class="select" value=${filterBranch} onChange=${(e) => setFilterBranch(e.target.value)}>
                       <option value="All">All Branches</option>
                       ${BRANCHES.map((b) => html`<option key=${b} value=${b}>${b}</option>`)}
                     </select>
@@ -379,6 +455,7 @@
                     <div class="search-wrap">
                       <${Icon} name="search" size=${16} />
                       <input
+                        aria-label="Search company or role"
                         class="input search-input"
                         placeholder="Search company or role (e.g. Atlassian, Embedded, MTS)..."
                         value=${search}
@@ -460,6 +537,8 @@
                               <div style=${{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <button
                                   class="icon-btn ${isSaved ? 'active' : ''}"
+                                  aria-label=${isSaved ? `Remove ${drive.company.name} bookmark` : `Bookmark ${drive.company.name}`}
+                                  aria-pressed=${isSaved}
                                   onClick=${(e) => toggleBookmark(drive.id, e)}
                                   title=${isSaved ? 'Remove bookmark' : 'Bookmark drive'}
                                 >
@@ -493,6 +572,7 @@
               queries=${queries}
               auditLog=${auditLog}
               onCreateDrive=${handleCreateDrive}
+              onUpdateDrive=${handleUpdateDrive}
               onDuplicateDrive=${handleDuplicateDrive}
               onToggleArchiveDrive=${handleToggleArchiveDrive}
               onBulkImportDrives=${handleBulkImportDrives}
@@ -590,7 +670,14 @@
                 </div>
               </div>
 
-              <div style=${{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <div style=${{ marginTop: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                  onClick=${handleResetDemoData}
+                >
+                  Reset Demo Data
+                </button>
                 <button
                   class="btn btn-primary"
                   onClick=${() => {
@@ -607,7 +694,7 @@
 
         <!-- Toast Feedback -->
         ${toast && html`
-          <div class="toast" role="status">
+          <div class="toast" role="status" aria-live="polite">
             <${Icon} name="check-circle" size=${16} />
             <span>${toast}</span>
           </div>

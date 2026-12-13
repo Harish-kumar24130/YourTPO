@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>YourTPO Unit Test Suite</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 24px; background: #F7F5F0; color: #1C1917; }
+    .pass { color: #15803D; font-weight: 700; }
+    .fail { color: #B91C1C; font-weight: 700; }
+    pre { background: #FDFCF9; border: 1px solid #E2DDD2; padding: 14px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>YourTPO Service Unit Tests</h1>
+  <div id="summary">Running...</div>
+  <pre id="output"></pre>
+
+  <script src="../js/data/seed.js"></script>
+  <script src="../js/services/formatters.js"></script>
+  <script src="../js/services/eligibility.js"></script>
+  <script src="../js/services/csvParser.js"></script>
+  <script src="../js/services/icsExport.js"></script>
+  <script src="../js/services/storage.js"></script>
+
+  <script>
+    (function () {
+      const results = [];
+      function test(name, fn) {
+        try {
+          fn();
+          results.push({ name, pass: true });
+        } catch (err) {
+          results.push({ name, pass: false, error: err.message });
+        }
+      }
+      function assert(cond, msg) {
+        if (!cond) throw new Error(msg || 'Assertion failed');
+      }
+
+      const {
+        evaluateRoleEligibility,
+        evaluateDriveEligibility,
+        parseDriveCSV,
+        generateICS,
+        sanitizeUrl,
+        storage,
+        SAMPLE_CSV,
+        INITIAL_DRIVES,
+        DEFAULT_STUDENT
+      } = window.YourTPO;
+
+      test('Eligibility: passes when branch, CGPA, and backlogs meet criteria', () => {
+        const res = evaluateRoleEligibility(
+          { eligibleBranches: ['CSE', 'ECE'], minCgpa: 7.5, maxBacklogs: 0 },
+          { branch: 'CSE', cgpa: 8.24, backlogs: 0 }
+        );
+        assert(res.eligible === true, 'Expected eligible=true');
+      });
+
+      test('Eligibility: fails with exact CGPA reason when CGPA is below cutoff', () => {
+        const res = evaluateRoleEligibility(
+          { eligibleBranches: ['CSE'], minCgpa: 8.5, maxBacklogs: 0 },
+          { branch: 'CSE', cgpa: 8.24, backlogs: 0 }
+        );
+        assert(res.eligible === false, 'Expected eligible=false');
+        assert(res.reason.includes('8.50') && res.reason.includes('8.24'), 'Expected exact CGPA values in reason');
+      });
+
+      test('Eligibility: fails when branch is not listed or backlogs exceed max', () => {
+        const res = evaluateRoleEligibility(
+          { eligibleBranches: ['ECE'], minCgpa: 6.5, maxBacklogs: 0 },
+          { branch: 'ME', cgpa: 8.0, backlogs: 1 }
+        );
+        assert(res.eligible === false, 'Expected eligible=false');
+        assert(res.reason.includes('Branch ME') && res.reason.includes('Max backlogs 0'), 'Expected both reasons');
+      });
+
+      test('Drive Eligibility: evaluates multi-role drive (Texas Instruments)', () => {
+        const ti = INITIAL_DRIVES.find((d) => d.id === 'drv-ti-2026');
+        const res = evaluateDriveEligibility(ti, DEFAULT_STUDENT);
+        assert(res.isEligible === true && res.eligibleCount === 1 && res.totalRoles === 2, 'Expected 1 of 2 roles eligible for CSE');
+      });
+
+      test('CSV Parser: parses valid rows and catches row-level errors in SAMPLE_CSV', () => {
+        const parsed = parseDriveCSV(SAMPLE_CSV);
+        assert(parsed.valid.length === 2, 'Expected 2 valid rows');
+        assert(parsed.errors.length === 1 && parsed.errors[0].row === 4, 'Expected 1 error on row 4');
+      });
+
+      test('CSV Parser: rejects >500 data rows', () => {
+        const header = 'company,type,status,role_title,branches,min_cgpa,max_backlogs,ctc_lpa,stipend_inr,location,deadline';
+        const row = 'TestCo,Placement,Upcoming,SDE,CSE,7.0,0,10,,Delhi,2026-12-30';
+        const big = [header, ...Array(501).fill(row)].join('\n');
+        const parsed = parseDriveCSV(big);
+        assert(parsed.valid.length === 0 && parsed.errors.length === 1, 'Expected >500 rows to be rejected');
+      });
+
+      test('ICS Export: generates valid VCALENDAR and escapes commas', () => {
+        const ics = generateICS([{ title: 'Atlassian, OA', date: '2026-12-20T19:00', location: 'Online', description: 'Line1\nLine2' }]);
+        assert(ics.includes('BEGIN:VCALENDAR') && ics.includes('BEGIN:VEVENT') && ics.includes('Atlassian\\, OA'), 'Expected valid escaped ICS');
+      });
+
+      test('Security sanitizeUrl: allows https and blocks javascript/data URIs', () => {
+        assert(sanitizeUrl('https://nith.ac.in') === 'https://nith.ac.in/', 'Expected valid https URL');
+        assert(sanitizeUrl('javascript:alert(1)') === '#', 'Expected javascript: URI blocked');
+        assert(sanitizeUrl('data:text/html,<script>') === '#', 'Expected data: URI blocked');
+      });
+
+      test('Storage: guards against corrupted JSON shape mismatch', () => {
+        localStorage.setItem('yourtpo_v1_test_arr', '{"not":"an_array"}');
+        const loaded = storage.load('test_arr', ['fallback']);
+        assert(Array.isArray(loaded) && loaded[0] === 'fallback', 'Expected fallback array on shape mismatch');
+        localStorage.removeItem('yourtpo_v1_test_arr');
+      });
+
+      const passed = results.filter((r) => r.pass).length;
+      const summaryEl = document.getElementById('summary');
+      summaryEl.innerHTML = `<span class="${passed === results.length ? 'pass' : 'fail'}">${passed}/${results.length} tests passed</span>`;
+      document.getElementById('output').textContent = results
+        .map((r) => `${r.pass ? '[PASS]' : '[FAIL]'} ${r.name}${r.error ? ' -> ' + r.error : ''}`)
+        .join('\n');
+    })();
+  </script>
+</body>
+</html>

@@ -9,6 +9,7 @@ window.YourTPO.AdminPanel = function AdminPanel({
   queries,
   auditLog,
   onCreateDrive,
+  onUpdateDrive,
   onDuplicateDrive,
   onToggleArchiveDrive,
   onBulkImportDrives,
@@ -19,6 +20,8 @@ window.YourTPO.AdminPanel = function AdminPanel({
   const { Icon, BRANCHES, SAMPLE_CSV, parseDriveCSV, formatDateTime } = window.YourTPO;
 
   const [tab, setTab] = React.useState('drives'); // 'drives' | 'create' | 'csv' | 'queries' | 'audit'
+  const [editingDriveId, setEditingDriveId] = React.useState(null);
+  const [editNote, setEditNote] = React.useState('');
 
   // Create Drive form state
   const [companyName, setCompanyName] = React.useState('');
@@ -46,10 +49,64 @@ window.YourTPO.AdminPanel = function AdminPanel({
     );
   };
 
+  const startEditDrive = (drive) => {
+    const primaryRole = (drive.roles && drive.roles[0]) || {};
+    setEditingDriveId(drive.id);
+    setCompanyName(drive.company.name);
+    setWebsite(drive.company.website || 'https://');
+    setDescription(drive.company.description || '');
+    setDriveType(drive.type);
+    setDeadline(drive.deadline || '2026-12-28T23:59');
+    setRoleTitle(primaryRole.title || '');
+    setSelectedBranches(primaryRole.eligibleBranches || ['CSE', 'MNC', 'ECE']);
+    setMinCgpa(String(primaryRole.minCgpa ?? 7.5));
+    setCtcFixed(primaryRole.ctcFixed != null ? String(primaryRole.ctcFixed) : '');
+    setStipend(primaryRole.stipend != null ? String(primaryRole.stipend) : '');
+    setLocation(primaryRole.location || 'Bengaluru');
+    setEditNote('');
+    setTab('create');
+  };
+
+  const resetForm = () => {
+    setEditingDriveId(null);
+    setCompanyName('');
+    setWebsite('https://');
+    setDescription('');
+    setDriveType('Placement');
+    setDeadline('2026-12-28T23:59');
+    setRoleTitle('Software Development Engineer');
+    setSelectedBranches(['CSE', 'MNC', 'ECE']);
+    setMinCgpa('7.5');
+    setCtcFixed('16.0');
+    setStipend('');
+    setLocation('Bengaluru');
+    setEditNote('');
+  };
+
   const handleCreateSubmit = (e) => {
     e.preventDefault();
     if (!companyName.trim() || selectedBranches.length === 0) {
       onShowToast('Please enter company name and select at least one branch.');
+      return;
+    }
+
+    if (editingDriveId && onUpdateDrive) {
+      onUpdateDrive(editingDriveId, {
+        companyName: companyName.trim(),
+        website: website || 'https://yourtpo.campus',
+        description: description.trim(),
+        type: driveType,
+        deadline,
+        roleTitle: roleTitle.trim(),
+        eligibleBranches: selectedBranches,
+        minCgpa: parseFloat(minCgpa) || 7.0,
+        ctcFixed: ctcFixed ? parseFloat(ctcFixed) : null,
+        stipend: stipend ? parseInt(stipend, 10) : null,
+        location: location || 'Bengaluru',
+        changeNote: editNote.trim() || 'Updated drive details via TPO Admin'
+      });
+      resetForm();
+      setTab('drives');
       return;
     }
     const newDrive = {
@@ -126,6 +183,10 @@ window.YourTPO.AdminPanel = function AdminPanel({
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > 1024 * 1024) {
+      onShowToast('CSV file exceeds 1 MB size limit.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target.result;
@@ -147,7 +208,7 @@ window.YourTPO.AdminPanel = function AdminPanel({
             Publish verified drives, bulk-import via CSV with validation, resolve student queries, and maintain an immutable audit trail.
           </p>
         </div>
-        <button class="btn btn-primary" onClick=${() => setTab('create')}>
+        <button class="btn btn-primary" onClick=${() => { resetForm(); setTab('create'); }}>
           <${Icon} name="plus" size=${16} /> Publish New Drive
         </button>
       </div>
@@ -157,7 +218,7 @@ window.YourTPO.AdminPanel = function AdminPanel({
         <button class="btn btn-sm ${tab === 'drives' ? 'btn-primary' : 'btn-outline'}" onClick=${() => setTab('drives')}>
           Manage Drives (${drives.length})
         </button>
-        <button class="btn btn-sm ${tab === 'create' ? 'btn-primary' : 'btn-outline'}" onClick=${() => setTab('create')}>
+        <button class="btn btn-sm ${tab === 'create' ? 'btn-primary' : 'btn-outline'}" onClick=${() => { resetForm(); setTab('create'); }}>
           + Create Drive
         </button>
         <button class="btn btn-sm ${tab === 'csv' ? 'btn-primary' : 'btn-outline'}" onClick=${() => setTab('csv')}>
@@ -199,7 +260,8 @@ window.YourTPO.AdminPanel = function AdminPanel({
                     <td class="mono">${d.roles.length}</td>
                     <td class="mono">${formatDateTime(d.deadline)}</td>
                     <td>
-                      <div style=${{ display: 'flex', gap: '6px' }}>
+                      <div style=${{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <button class="btn btn-sm btn-outline" onClick=${() => startEditDrive(d)}>Edit</button>
                         <button class="btn btn-sm btn-outline" onClick=${() => onDuplicateDrive(d)}>Duplicate</button>
                         <button class="btn btn-sm btn-secondary" onClick=${() => onToggleArchiveDrive(d.id)}>
                           ${d.status === 'Closed' ? 'Reopen' : 'Archive'}
@@ -216,7 +278,7 @@ window.YourTPO.AdminPanel = function AdminPanel({
 
       ${tab === 'create' && html`
         <div class="section-card" style=${{ maxWidth: '760px' }}>
-          <div class="section-heading"><span>Publish Verified Campus Drive</span></div>
+          <div class="section-heading"><span>${editingDriveId ? 'Edit Live Campus Drive' : 'Publish Verified Campus Drive'}</span></div>
           <form onSubmit=${handleCreateSubmit} style=${{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
             <div class="field">
               <label class="field-label">Company Name *</label>
@@ -273,9 +335,15 @@ window.YourTPO.AdminPanel = function AdminPanel({
               <label class="field-label">Company & Role Notes</label>
               <textarea class="textarea" placeholder="Brief summary, bond details, or special instructions..." value=${description} onInput=${(e) => setDescription(e.target.value)}></textarea>
             </div>
+            ${editingDriveId && html`
+              <div class="field" style=${{ gridColumn: '1 / -1' }}>
+                <label class="field-label">Change Log Note (Shown to students as "Updated")</label>
+                <input class="input" placeholder="e.g. Extended deadline or updated CGPA cutoff" value=${editNote} onInput=${(e) => setEditNote(e.target.value)} />
+              </div>
+            `}
             <div style=${{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button type="button" class="btn btn-ghost" onClick=${() => setTab('drives')}>Cancel</button>
-              <button type="submit" class="btn btn-primary">Verify & Publish Live</button>
+              <button type="button" class="btn btn-ghost" onClick=${() => { resetForm(); setTab('drives'); }}>Cancel</button>
+              <button type="submit" class="btn btn-primary">${editingDriveId ? 'Save Changes & Log Update' : 'Verify & Publish Live'}</button>
             </div>
           </form>
         </div>
